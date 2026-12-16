@@ -1,0 +1,15 @@
+# Acme — Ollama model settings ONLY (used when "Ai:Provider" = "Ollama").
+#
+# The assistant's instructions are NOT here. They live in ONE place for every provider (Ollama and Gemini):
+#   src/SupportDesk.Api/Prompts/support-assistant.md   -> behavior and rules
+#   src/SupportDesk.Api/Knowledge/*.md                -> Acme knowledge base
+# The API sends them with every request.
+#
+# Create / update the model:  ollama create supportdesk -f Modelfile
+# Change the base model: edit FROM (the model must be pulled first: ollama pull <name>).
+
+FROM qwen3:4b
+PARAMETER temperature 0.3
+PARAMETER top_p 0.9
+PARAMETER num_ctx 8192
+PARAMETER repeat_penalty 1.1

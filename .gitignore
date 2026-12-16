@@ -1,0 +1,15 @@
+# .NET
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+
+# Angular
+frontend/supportdesk-web/node_modules/
+frontend/supportdesk-web/dist/
+frontend/supportdesk-web/.angular/
+
+# Secrets
+appsettings.*.local.json
+.env

@@ -1,0 +1,128 @@
+<div class="dashboard" [class.has-selection]="selectedId()">
+  <!-- ───────── Status counters (also the filter) -->
+  <nav class="stats">
+    @for (tab of tabs; track tab.label) {
+      <button [class]="'stat stat--' + (tab.status ?? 'All')" [class.active]="filter() === tab.status" (click)="setFilter(tab.status)">
+        <span class="stat-label">{{ tab.label }}</span>
+        <strong class="stat-value">{{ count(tab.status) }}</strong>
+        <span class="stat-hint">{{ tab.hint }}</span>
+      </button>
+    }
+  </nav>
+
+  <div class="workspace">
+    <!-- ───────── Conversation list -->
+    <aside class="list-panel card">
+      <div class="search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input class="input" type="search" placeholder="Search by customer, title or message…" (input)="onSearch($any($event.target).value)" />
+      </div>
+
+      <div class="list">
+        @for (c of items(); track c.id) {
+          <a class="item" [routerLink]="['/admin', c.id]" [class.active]="c.id === selectedId()" [class.urgent]="c.status === 'NeedsReply'">
+            <div class="avatar">{{ c.customerName | initials }}</div>
+            <div class="item-body">
+              <div class="item-top">
+                <strong>{{ c.customerName }}</strong>
+                <span class="time">{{ c.lastMessageAt | timeAgo }}</span>
+              </div>
+              <div class="item-title" dir="auto">{{ c.title }}</div>
+              <p dir="auto">{{ c.lastMessagePreview || '—' }}</p>
+              <div class="item-foot">
+                <app-status-badge [status]="c.status" />
+                @if (c.assignedAdminName) { <span class="assignee">👤 {{ c.assignedAdminName }}</span> }
+              </div>
+            </div>
+          </a>
+        } @empty {
+          @if (!loadingList()) {
+            <div class="empty">
+              <strong>No conversations</strong>
+              <span class="muted">Nothing matches this filter yet.</span>
+            </div>
+          }
+        }
+
+        @if (loadingList()) {
+          <div class="list-loading"><span class="spinner"></span></div>
+        } @else if (hasMore()) {
+          <button class="btn btn-outline load-more" (click)="loadList(false)">Load more ({{ total() - items().length }})</button>
+        }
+      </div>
+    </aside>
+
+    <!-- ───────── Conversation panel -->
+    <section class="chat card">
+      @if (!selectedId()) {
+        <div class="placeholder">
+          <div class="placeholder-icon">🗂️</div>
+          <h3>Select a conversation</h3>
+          <p class="muted">Pick a conversation from the list to read it, take over from the AI, and reply to the customer.</p>
+        </div>
+      } @else if (loadingChat() && !conversation()) {
+        <div class="placeholder"><span class="spinner"></span></div>
+      } @else if (conversation(); as c) {
+        <header class="chat-head">
+          <a class="back btn btn-ghost" routerLink="/admin">←</a>
+          <div class="avatar avatar--lg">{{ c.customerName | initials }}</div>
+          <div class="head-info">
+            <div class="head-top">
+              <h3>{{ c.customerName }}</h3>
+              <app-status-badge [status]="c.status" />
+            </div>
+            <span class="muted" dir="auto">{{ c.title }} · started {{ c.createdAt | timeAgo }}</span>
+          </div>
+
+          <div class="actions">
+            @if (canTakeOver()) {
+              <button class="btn btn-primary" (click)="takeOver()" [disabled]="!!busyAction()">
+                @if (busyAction() === 'take-over') { <span class="spinner"></span> } Take over
+              </button>
+            }
+            @if (isMine()) {
+              <button class="btn btn-outline" (click)="returnToAi()" [disabled]="!!busyAction()">
+                @if (busyAction() === 'return') { <span class="spinner"></span> } Return to AI
+              </button>
+            }
+            @if (c.status !== 'Ended') {
+              <button class="btn btn-danger-outline" (click)="close()" [disabled]="!!busyAction()">
+                @if (busyAction() === 'close') { <span class="spinner"></span> } Close
+              </button>
+            }
+          </div>
+        </header>
+
+        @switch (c.status) {
+          @case ('NeedsReply') {
+            <div class="banner banner--amber">⚠️ This customer is waiting for a human (asked for an agent or escalated by the AI). The AI is paused — take over to reply.</div>
+          }
+          @case ('AiActive') {
+            <div class="banner banner--blue">🤖 The AI assistant is handling this conversation. Take over to reply as a human.</div>
+          }
+          @case ('HumanActive') {
+            @if (isMine()) {
+              <div class="banner banner--green">✅ You are handling this conversation. The AI will not reply until you return it.</div>
+            } @else {
+              <div class="banner banner--gray">👤 Handled by <b>{{ c.assignedAdminName }}</b>. Only the assigned admin can reply.</div>
+            }
+          }
+          @case ('Ended') {
+            <div class="banner banner--gray">This conversation is closed{{ c.endedAt ? ' · ' : '' }}{{ c.endedAt | timeAgo }}.</div>
+          }
+        }
+
+        <app-message-thread [messages]="messages()" [typing]="isTyping()" perspective="support" />
+
+        @if (isMine()) {
+          <app-composer placeholder="Reply to the customer…" [busy]="busyAction() === 'reply'" (send)="reply($event)" />
+        } @else if (canTakeOver()) {
+          <div class="footer-cta">
+            <span class="muted">Take over the conversation to reply.</span>
+            <button class="btn btn-primary" (click)="takeOver()" [disabled]="!!busyAction()">Take over</button>
+          </div>
+        }
+      }
+    </section>
+  </div>
+</div>

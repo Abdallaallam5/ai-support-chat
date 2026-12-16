@@ -1,0 +1,96 @@
+<div class="layout" [class.has-selection]="selectedId() || isNewMode()">
+  <!-- ───────── Sidebar: my conversations -->
+  <aside class="sidebar">
+    <div class="sidebar-head">
+      <h3>My conversations</h3>
+      <button class="btn btn-primary btn-sm" (click)="newConversation()">+ New</button>
+    </div>
+
+    <div class="list">
+      @if (loadingList()) {
+        @for (i of [1, 2, 3]; track i) { <div class="skeleton"></div> }
+      } @else {
+        @for (c of conversations(); track c.id) {
+          <a class="item" [routerLink]="['/chat', c.id]" [class.active]="c.id === selectedId()">
+            <div class="item-top">
+              <strong dir="auto">{{ c.title }}</strong>
+              <span class="time">{{ c.lastMessageAt | timeAgo }}</span>
+            </div>
+            <p dir="auto">{{ c.lastMessagePreview || 'No messages yet' }}</p>
+            <app-status-badge [status]="c.status" />
+          </a>
+        } @empty {
+          <div class="list-empty">
+            <p>No conversations yet.</p>
+            <span class="muted">Describe your problem and our assistant will help right away.</span>
+          </div>
+        }
+      }
+    </div>
+  </aside>
+
+  <!-- ───────── Chat panel -->
+  <section class="chat card">
+    @if (!selectedId()) {
+      <!-- New conversation -->
+      <div class="welcome">
+        <a class="back back--welcome btn btn-ghost" routerLink="/chat">← Back</a>
+        <div class="welcome-icon">💬</div>
+        <h2>Hi {{ firstName() }}, how can we help?</h2>
+        <p class="muted">Ask about the Acme ERP, printer setup or any technical issue. Our assistant replies instantly, and a support specialist can join whenever needed.</p>
+        <div class="chips">
+          @for (s of suggestions; track s) {
+            <button class="chip" dir="auto" (click)="useSuggestion(s)" [disabled]="sending()">{{ s }}</button>
+          }
+        </div>
+      </div>
+      <app-composer placeholder="Describe your problem…" [busy]="sending()" (send)="send($event)" />
+    } @else if (loadingChat() && !conversation()) {
+      <div class="center"><span class="spinner"></span></div>
+    } @else if (conversation(); as c) {
+      <header class="chat-head">
+        <a class="back btn btn-ghost" routerLink="/chat">←</a>
+        <div class="title">
+          <h3 dir="auto">{{ c.title }}</h3>
+          <app-status-badge [status]="c.status" />
+        </div>
+        @if (!isEnded()) {
+          <div class="actions">
+            @if (withAi()) {
+              <button class="btn btn-success switch" (click)="talkToHuman()" [disabled]="switching()">
+                @if (switching()) { <span class="spinner"></span> } @else { 👤 } Talk to a human
+              </button>
+            }
+            <button class="btn btn-ghost" (click)="endConversation()">
+              <span class="label-long">End conversation</span><span class="label-short">End chat</span>
+            </button>
+          </div>
+        }
+      </header>
+
+      @switch (c.status) {
+        @case ('NeedsReply') {
+          <div class="banner banner--amber">
+            ⏳ Waiting for a support specialist to join. You can keep adding details in the meantime.
+          </div>
+        }
+        @case ('HumanActive') {
+          <div class="banner banner--green">
+            👤 You are now chatting with <b>{{ c.assignedAdminName || 'a support specialist' }}</b> from Acme support.
+          </div>
+        }
+      }
+
+      <app-message-thread [messages]="messages()" [typing]="isTyping()" perspective="customer" />
+
+      @if (isEnded()) {
+        <div class="ended">
+          <span>This conversation has ended.</span>
+          <button class="btn btn-primary" (click)="newConversation()">Start a new conversation</button>
+        </div>
+      } @else {
+        <app-composer [busy]="sending()" (send)="send($event)" />
+      }
+    }
+  </section>
+</div>

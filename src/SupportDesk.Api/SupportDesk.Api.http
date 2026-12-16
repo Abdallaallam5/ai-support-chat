@@ -1,0 +1,115 @@
+### Acme Support API — manual tests (Visual Studio / VS Code REST Client / Rider)
+### Run the API first (dotnet run), then execute the requests top to bottom.
+@baseUrl = http://localhost:5015
+
+### 0) Health
+GET {{baseUrl}}/api/health
+
+### 0b) Ollama + custom model installed?
+GET {{baseUrl}}/api/health/ai
+
+### 1) Register a customer
+# @name register
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Ahmed Customer",
+  "email": "ahmed@test.com",
+  "password": "Passw0rd!"
+}
+
+### 2) Login as customer
+# @name customerLogin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "ahmed@test.com",
+  "password": "Passw0rd!"
+}
+
+@customerToken = {{customerLogin.response.body.$.accessToken}}
+
+### 3) Login as admin (seeded from appsettings.Development.json)
+# @name adminLogin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@supportdesk.local",
+  "password": "ChangeMe!123"
+}
+
+@adminToken = {{adminLogin.response.body.$.accessToken}}
+
+### 4) Customer: create a conversation with the first message (AI replies in the background)
+# @name createConv
+POST {{baseUrl}}/api/conversations
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "initialMessage": "الطابعة مش بتطبع الفواتير من السيستم"
+}
+
+@conversationId = {{createConv.response.body.$.conversation.id}}
+
+### 5) Customer: read the conversation (wait a few seconds for the AI reply)
+GET {{baseUrl}}/api/conversations/{{conversationId}}
+Authorization: Bearer {{customerToken}}
+
+### 6) Customer: send another message
+POST {{baseUrl}}/api/conversations/{{conversationId}}/messages
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "content": "جربت ومفيش فايدة، عايز أكلم حد من الدعم"
+}
+
+### 7) Customer: my conversations
+GET {{baseUrl}}/api/conversations
+Authorization: Bearer {{customerToken}}
+
+### 8) Admin: counters for the dashboard tabs
+GET {{baseUrl}}/api/admin/conversations/stats
+Authorization: Bearer {{adminToken}}
+
+### 9) Admin: list conversations that need a reply (AiActive | NeedsReply | HumanActive | Ended)
+GET {{baseUrl}}/api/admin/conversations?status=NeedsReply&page=1&pageSize=20
+Authorization: Bearer {{adminToken}}
+
+### 10) Admin: open a conversation
+GET {{baseUrl}}/api/admin/conversations/{{conversationId}}
+Authorization: Bearer {{adminToken}}
+
+### 11) Admin: take over (AI stops replying)
+POST {{baseUrl}}/api/admin/conversations/{{conversationId}}/take-over
+Authorization: Bearer {{adminToken}}
+
+### 12) Admin: reply as a human
+POST {{baseUrl}}/api/admin/conversations/{{conversationId}}/messages
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "content": "أهلاً يا أحمد، أنا سارة من الدعم الفني. ممكن تقولي موديل الطابعة؟"
+}
+
+### 13) Admin: return the conversation to the AI
+POST {{baseUrl}}/api/admin/conversations/{{conversationId}}/return-to-ai
+Authorization: Bearer {{adminToken}}
+
+### 14) Admin: close the conversation
+POST {{baseUrl}}/api/admin/conversations/{{conversationId}}/close
+Authorization: Bearer {{adminToken}}
+
+### 15) Customer: sending after close -> 409
+POST {{baseUrl}}/api/conversations/{{conversationId}}/messages
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "content": "test"
+}
